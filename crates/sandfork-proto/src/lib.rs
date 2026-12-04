@@ -3,6 +3,7 @@
 //! The proto file in `proto/sandfork.proto` is the contract; nothing here is
 //! written by hand except [`connect`].
 
+#[allow(clippy::result_large_err)]
 pub mod v1 {
     tonic::include_proto!("sandfork.v1");
 }

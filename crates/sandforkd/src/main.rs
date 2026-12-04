@@ -104,7 +104,7 @@ struct Args {
     #[arg(long, default_value = "auto")]
     cgroups: String,
     /// Writable-layer backing: auto, tmpfs (hard quota) or dir.
-    #[arg(long, default_value = "auto")]
+    #[arg(long, env = "SANDFORK_ROLLOUT_FS", default_value = "auto")]
     rollout_fs: String,
     /// Retire a zygote after this many forks.
     #[arg(long, default_value_t = 500)]
@@ -296,13 +296,14 @@ fn main() {
             "dir" => false,
             _ => tmpfs_supports_user_xattr(&state_dir),
         };
-        // Per-sandbox tmpfs mounts made here must reach a zygote's mount
-        // namespace, so the rollout directory is a shared mount point.
-        let r = state_dir.join("rollouts").to_string_lossy().into_owned();
-        if let Err(e) = sandfork_ns::sys::mount(Some(&r), &r, None, libc::MS_BIND, None)
-            .and_then(|_| sandfork_ns::sys::mount(None, &r, None, libc::MS_SHARED, None))
-        {
-            log("warn", "could not make the rollout directory a shared mount; zygote forks (F3) will not work", &[("error", e.message)]);
+        if rollout_tmpfs {
+            // Per-sandbox tmpfs mounts must reach a zygote's mount namespace.
+            let r = state_dir.join("rollouts").to_string_lossy().into_owned();
+            if let Err(e) = sandfork_ns::sys::mount(Some(&r), &r, None, libc::MS_BIND, None)
+                .and_then(|_| sandfork_ns::sys::mount(None, &r, None, libc::MS_SHARED, None))
+            {
+                log("warn", "could not make the rollout directory a shared mount; zygote forks (F3) will not work", &[("error", e.message)]);
+            }
         }
     }
 

@@ -175,7 +175,7 @@ file. Charts come from those files only (`bench/charts.py`).
 | `--disk-budget-mb` | 0 (none) | evict unpinned snapshots LRU above this |
 | `--default-mem-mb` | 192 | memory estimate with no history and no enforced limit |
 | `--cgroups` | `auto` | `off` disables limits |
-| `--rollout-fs` | `auto` | `tmpfs` (a hard disk quota; Linux 6.6+ rootless) or `dir` |
+| `--rollout-fs` (`SANDFORK_ROLLOUT_FS`) | `auto` | `tmpfs` (a hard disk quota; Linux 6.6+ rootless) or `dir` |
 | `--zygote-max-forks` | 500 | retire a zygote after this many forks |
 | `--uid-base` | 100000 | L2: host UID of sandbox UID 0 |
 

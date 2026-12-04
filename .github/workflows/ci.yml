@@ -30,6 +30,10 @@ jobs:
   # restriction for the run.
   rootless:
     runs-on: ubuntu-24.04
+    env:
+      # The namespace integration test above exercises tmpfs; daemon E2E tests
+      # use the directory backend.
+      SANDFORK_ROLLOUT_FS: dir
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
