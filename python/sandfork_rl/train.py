@@ -21,7 +21,7 @@ import os
 import random
 import sys
 import time
-from typing import List, Optional
+from typing import Optional
 
 from . import orchestrator as orch
 from .generate import ByteTokenizer, HFGenerator, HFTokenizer, HTTPGenerator, ScriptedGenerator
@@ -73,7 +73,7 @@ def build(args):
     return tok, gen, trainer
 
 
-async def pick(client, args, n: int, step: int) -> List[str]:
+async def pick(client, args, n: int, step: int) -> list[str]:
     picks = await client.pick_tasks(n, group_size=args.group_size, strategy=args.strategy, family=args.family, seed=args.seed * 100003 + step, new_epoch=True)
     return [p.task_dir for p in picks]
 
@@ -168,7 +168,7 @@ def make_step_config(args) -> orch.StepConfig:
     )
 
 
-def parse(argv: Optional[List[str]] = None):
+def parse(argv: Optional[list[str]] = None):
     ap = argparse.ArgumentParser(description="Minimal GRPO loop on Sandfork")
     ap.add_argument("--socket", default=None)
     ap.add_argument("--tasks", required=True, help="a task directory root (all tasks under it are used)")
@@ -232,7 +232,7 @@ async def amain(args) -> None:
             await run_sync(client, args, tok, gen, trainer, train_dirs, eval_dirs)
 
 
-def main(argv: Optional[List[str]] = None) -> None:
+def main(argv: Optional[list[str]] = None) -> None:
     asyncio.run(amain(parse(argv)))
 
 

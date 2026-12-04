@@ -27,9 +27,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Optional
 
 from .mutate import Mutation, mutants
 
@@ -53,19 +54,19 @@ class FixtureSpec:
     family: str
     base: str
     #: Preparation steps run once per task (after the workspace is copied).
-    steps: List[str]
-    limits: Dict[str, int]
+    steps: list[str]
+    limits: dict[str, int]
     timeout_s: int = 60
     #: Paths inside the fixture that preparation creates and tests need;
     #: built once for validation and linked into each scratch copy.
-    prebuilt: List[str] = field(default_factory=list)
+    prebuilt: list[str] = field(default_factory=list)
 
 
 @dataclass
 class RunResult:
     passed: int
-    failed: List[str]
-    messages: Dict[str, str]
+    failed: list[str]
+    messages: dict[str, str]
     ok: bool
     output: str = ""
 
@@ -104,7 +105,7 @@ def _scratch(fixture_dir: str, prebuilt_dir: Optional[str], spec: FixtureSpec) -
     return d
 
 
-def _try(args) -> Tuple[Mutation, Optional[RunResult]]:
+def _try(args) -> tuple[Mutation, Optional[RunResult]]:
     fixture_dir, prebuilt_dir, spec, mut, python = args
     d = _scratch(fixture_dir, prebuilt_dir, spec)
     try:
@@ -120,10 +121,10 @@ def _try(args) -> Tuple[Mutation, Optional[RunResult]]:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def visible_source(test_files: Dict[str, str], failing: Sequence[str], keep: int = 3) -> Tuple[str, List[str]]:
+def visible_source(test_files: dict[str, str], failing: Sequence[str], keep: int = 3) -> tuple[str, list[str]]:
     """A single test module holding only the chosen failing test functions,
     with every import, helper and constant of the modules they came from."""
-    chosen: List[Tuple[str, str]] = []
+    chosen: list[tuple[str, str]] = []
     for tid in failing:
         file, _, name = tid.partition("::")
         name = name.split("[")[0]
@@ -183,7 +184,7 @@ def generate(fixture_dir: str, out_root: str, spec: FixtureSpec, *, python: str 
         if f.startswith("test_") and f.endswith(".py"):
             test_files[f"tests/{f}"] = open(os.path.join(fixture_dir, "tests", f)).read()
 
-    muts: List[Mutation] = []
+    muts: list[Mutation] = []
     for rel, src in sources.items():
         muts += mutants(src, rel)
     report["mutants"] = len(muts)
@@ -250,7 +251,7 @@ def task_id(spec: FixtureSpec, mut: Mutation) -> str:
     return f"{spec.name}-{h}"
 
 
-def write_task(fam_dir: str, spec: FixtureSpec, mut: Mutation, res: RunResult, test_files: Dict[str, str], total: int, quarantined: bool = False) -> str:
+def write_task(fam_dir: str, spec: FixtureSpec, mut: Mutation, res: RunResult, test_files: dict[str, str], total: int, quarantined: bool = False) -> str:
     name = task_id(spec, mut)
     d = os.path.join(fam_dir, name)
     shutil.rmtree(d, ignore_errors=True)

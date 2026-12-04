@@ -6,9 +6,10 @@ import asyncio
 import os
 import random
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import AsyncIterator, Awaitable, Callable, Dict, List, Optional, Sequence, TypeVar, Union
+from typing import Optional, TypeVar, Union
 
 import grpc
 from google.protobuf import duration_pb2
@@ -79,7 +80,7 @@ class SandforkError(Exception):
         return self.is_infra or self.status in (grpc.StatusCode.UNAVAILABLE,)
 
     @classmethod
-    def from_rpc(cls, e: grpc.RpcError) -> "SandforkError":
+    def from_rpc(cls, e: grpc.RpcError) -> SandforkError:
         md = {}
         try:
             md = {k: v for k, v in (e.trailing_metadata() or ())}
@@ -98,13 +99,13 @@ class Snapshot:
     id: str
     task_id: str
     kind: str
-    layers: List[str]
+    layers: list[str]
     cached: bool = False
     prepare_micros: int = 0
     bytes_written: int = 0
 
     @classmethod
-    def from_pb(cls, s: pb.Snapshot) -> "Snapshot":
+    def from_pb(cls, s: pb.Snapshot) -> Snapshot:
         return cls(s.id, s.task_id, s.kind, list(s.layers), s.cached, s.prepare_micros, s.bytes_written)
 
 
@@ -151,8 +152,8 @@ class VerifyResult:
     files: int = 0
     lines_added: int = 0
     lines_removed: int = 0
-    rejected_paths: List[str] = field(default_factory=list)
-    flags: List[str] = field(default_factory=list)
+    rejected_paths: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)
     error: Optional[str] = None
     output_tail: str = ""
 
@@ -161,7 +162,7 @@ class VerifyResult:
         return self.status == "infra_error"
 
     @classmethod
-    def from_pb(cls, v: pb.VerifyResult) -> "VerifyResult":
+    def from_pb(cls, v: pb.VerifyResult) -> VerifyResult:
         d = v.diff
         return cls(
             status=v.status,
@@ -183,7 +184,7 @@ class VerifyResult:
 class Sandbox:
     """A handle on one live sandbox."""
 
-    def __init__(self, client: "Client", info: pb.Sandbox):
+    def __init__(self, client: Client, info: pb.Sandbox):
         self._c = client
         self.info = info
         self.id = info.id
@@ -201,7 +202,7 @@ class Sandbox:
         *,
         timeout: float = 60.0,
         cwd: str = "",
-        env: Optional[Dict[str, str]] = None,
+        env: Optional[dict[str, str]] = None,
         max_output: int = 64 << 10,
         stdin: bytes = b"",
         on_output: Optional[Callable[[str, bytes], None]] = None,
@@ -261,7 +262,9 @@ class Sandbox:
         data = bytearray()
         while len(data) < max_bytes:
             want = min(256 << 10, max_bytes - len(data))
-            chunk = await self._c._retry(lambda: self._c._stub.ReadFile(pb.ReadFileRequest(sandbox_id=self.id, path=path, offset=len(data), max_bytes=want)))
+            chunk = await self._c._retry(
+                lambda want=want: self._c._stub.ReadFile(pb.ReadFileRequest(sandbox_id=self.id, path=path, offset=len(data), max_bytes=want))
+            )
             data.extend(chunk.data)
             if chunk.eof or not chunk.data:
                 break
@@ -274,7 +277,7 @@ class Sandbox:
         r = await self._c._retry(lambda: self._c._stub.WriteFile(req))
         return r.bytes_written
 
-    async def eval(self, code: str, *, timeout: float = 30.0) -> "tuple[bool, str]":
+    async def eval(self, code: str, *, timeout: float = 30.0) -> tuple[bool, str]:
         """Run code in the task's stateful kernel. Returns (ok, output)."""
         req = pb.EvalRequest(request_id=new_request_id(), sandbox_id=self.id, code=code, timeout=_duration(timeout))
         r = await self._c._retry(lambda: self._c._stub.Eval(req, timeout=timeout + 30))
@@ -288,7 +291,7 @@ class Sandbox:
         req = pb.CheckpointRequest(request_id=new_request_id(), sandbox_id=self.id, turn=turn)
         return (await self._c._retry(lambda: self._c._stub.Checkpoint(req))).id
 
-    def fork(self, n: int, **kw) -> "Group":
+    def fork(self, n: int, **kw) -> Group:
         """Branch this sandbox into ``n`` copies of its current state."""
         return self._c.fork(sandbox_id=self.id, n=n, **kw)
 
@@ -307,13 +310,13 @@ class Group:
     """A gang-admitted group of sandboxes. Use as an async context manager:
     leaving the block releases every sandbox, even after an exception."""
 
-    def __init__(self, client: "Client", start: Callable[[], Awaitable[pb.Group]], lease_s: float):
+    def __init__(self, client: Client, start: Callable[[], Awaitable[pb.Group]], lease_s: float):
         self._c = client
         self._start = start
         self._lease_s = lease_s
         self._renewer: Optional[asyncio.Task] = None
         self.info: Optional[pb.Group] = None
-        self.sandboxes: List[Sandbox] = []
+        self.sandboxes: list[Sandbox] = []
 
     @property
     def id(self) -> str:
@@ -340,7 +343,7 @@ class Group:
     def __getitem__(self, i: int) -> Sandbox:
         return self.sandboxes[i]
 
-    async def open(self) -> "Group":
+    async def open(self) -> Group:
         self.info = await self._start()
         self.sandboxes = [Sandbox(self._c, s) for s in self.info.sandboxes]
         self._renewer = asyncio.create_task(self._renew())
@@ -364,7 +367,7 @@ class Group:
             await asyncio.shield(self._c._stub.Release(pb.ReleaseRequest(group_id=self.id)))
             self.info = None
 
-    async def __aenter__(self) -> "Group":
+    async def __aenter__(self) -> Group:
         return await self.open()
 
     async def __aexit__(self, *exc) -> None:
@@ -381,7 +384,7 @@ class Client:
     async def close(self) -> None:
         await self._channel.close()
 
-    async def __aenter__(self) -> "Client":
+    async def __aenter__(self) -> Client:
         return self
 
     async def __aexit__(self, *exc) -> None:
@@ -413,7 +416,7 @@ class Client:
         mode: str = "auto",
         lease: float = 120.0,
         admission_deadline: float = 60.0,
-        labels: Optional[Dict[str, str]] = None,
+        labels: Optional[dict[str, str]] = None,
         memory_mb: int = 0,
     ) -> Group:
         snap_id = snapshot.id if isinstance(snapshot, Snapshot) else snapshot
@@ -430,7 +433,7 @@ class Client:
             req.limits.memory_mb = memory_mb
         return Group(self, lambda: self._retry(lambda: self._stub.ForkGroup(req, timeout=admission_deadline + 600)), lease)
 
-    def fork(self, *, n: int, snapshot_id: str = "", sandbox_id: str = "", lease: float = 120.0, admission_deadline: float = 60.0, labels: Optional[Dict[str, str]] = None) -> Group:
+    def fork(self, *, n: int, snapshot_id: str = "", sandbox_id: str = "", lease: float = 120.0, admission_deadline: float = 60.0, labels: Optional[dict[str, str]] = None) -> Group:
         req = pb.ForkRequest(request_id=new_request_id(), n=n, admission_deadline=_duration(admission_deadline), lease=_duration(lease), labels=labels or {})
         if sandbox_id:
             req.sandbox_id = sandbox_id
@@ -438,21 +441,21 @@ class Client:
             req.snapshot_id = snapshot_id
         return Group(self, lambda: self._retry(lambda: self._stub.Fork(req, timeout=admission_deadline + 600)), lease)
 
-    def restore(self, checkpoint_id: str, *, n: int = 1, lease: float = 120.0, labels: Optional[Dict[str, str]] = None) -> Group:
+    def restore(self, checkpoint_id: str, *, n: int = 1, lease: float = 120.0, labels: Optional[dict[str, str]] = None) -> Group:
         req = pb.RestoreRequest(request_id=new_request_id(), checkpoint_id=checkpoint_id, n=n, lease=_duration(lease), labels=labels or {})
         return Group(self, lambda: self._retry(lambda: self._stub.Restore(req, timeout=600)), lease)
 
-    async def stats(self) -> Dict[str, float]:
+    async def stats(self) -> dict[str, float]:
         return dict((await self._stub.Stats(pb.StatsRequest())).values)
 
-    async def list_sandboxes(self) -> List[pb.SandboxInfo]:
+    async def list_sandboxes(self) -> list[pb.SandboxInfo]:
         return list((await self._stub.ListSandboxes(pb.ListSandboxesRequest())).sandboxes)
 
     async def register_tasks(self, task_dirs: Sequence[str]) -> int:
         r = await self._stub.RegisterTasks(pb.RegisterTasksRequest(task_dirs=[os.path.abspath(d) for d in task_dirs]))
         return r.registered
 
-    async def pick_tasks(self, n: int, *, group_size: int = 8, strategy: str = "band", family: str = "", seed: int = 0, new_epoch: bool = False) -> List[pb.TaskPick]:
+    async def pick_tasks(self, n: int, *, group_size: int = 8, strategy: str = "band", family: str = "", seed: int = 0, new_epoch: bool = False) -> list[pb.TaskPick]:
         r = await self._stub.PickTasks(pb.PickTasksRequest(n=n, group_size=group_size, strategy=strategy, family=family, seed=seed, new_epoch=new_epoch))
         return list(r.tasks)
 

@@ -22,8 +22,9 @@ import asyncio
 import json
 import os
 import time
-from dataclasses import asdict, dataclass, field
-from typing import Dict, List, Optional, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Optional
 
 from . import grpo, rollout
 from .rollout import RolloutConfig
@@ -50,13 +51,13 @@ class StepConfig:
 @dataclass
 class StepResult:
     step: int
-    trajectories: List[Trajectory]
-    rewards: List[List[Optional[float]]]
-    metrics: Dict[str, float]
+    trajectories: list[Trajectory]
+    rewards: list[list[Optional[float]]]
+    metrics: dict[str, float]
     trace: Trace
 
 
-async def _flat_group(client, task: TaskInfo, snap, tok, gen, cfg: StepConfig, trace: Trace, labels: Dict[str, str], gi: int) -> List[Trajectory]:
+async def _flat_group(client, task: TaskInfo, snap, tok, gen, cfg: StepConfig, trace: Trace, labels: dict[str, str], gi: int) -> list[Trajectory]:
     t0 = trace.now_us()
     async with client.fork_group(snap, cfg.group_size, mode=cfg.mode, labels=labels) as group:
         trace.complete(f"g{gi}", "queue", t0, group.queued_micros)
@@ -64,15 +65,15 @@ async def _flat_group(client, task: TaskInfo, snap, tok, gen, cfg: StepConfig, t
         return list(await asyncio.gather(*(rollout.run_rollout(client, task, tok, gen, sbx, cfg.rollout, trace=trace, track=f"g{gi}/r{i}") for i, sbx in enumerate(group))))
 
 
-async def _branched_group(client, task: TaskInfo, snap, tok, gen, cfg: StepConfig, trace: Trace, labels: Dict[str, str], gi: int) -> List[Trajectory]:
+async def _branched_group(client, task: TaskInfo, snap, tok, gen, cfg: StepConfig, trace: Trace, labels: dict[str, str], gi: int) -> list[Trajectory]:
     """``G / b`` trunks run to turn k, each snapshot is forked b ways."""
     b = cfg.branch_factor
     trunks = max(1, cfg.group_size // b)
-    out: List[Trajectory] = []
+    out: list[Trajectory] = []
     async with client.fork_group(snap, trunks, mode=cfg.mode, labels=labels) as group:
         trace.complete(f"g{gi}", "fork", trace.now_us(), group.fork_micros, n=len(group))
 
-        async def one_trunk(ti: int, sbx) -> List[Trajectory]:
+        async def one_trunk(ti: int, sbx) -> list[Trajectory]:
             track = f"g{gi}/trunk{ti}"
             st = rollout.start(task, tok, sbx, group.id)
             await rollout.run_turns(client, task, tok, gen, st, cfg.rollout, until_turn=cfg.branch_turn, trace=trace, track=track)
@@ -104,15 +105,15 @@ async def _branched_group(client, task: TaskInfo, snap, tok, gen, cfg: StepConfi
     return out
 
 
-async def collect(client, tasks: Sequence[TaskInfo], snaps, tok, gen, cfg: StepConfig, trace: Trace, step: int) -> List[List[Trajectory]]:
+async def collect(client, tasks: Sequence[TaskInfo], snaps, tok, gen, cfg: StepConfig, trace: Trace, step: int) -> list[list[Trajectory]]:
     jobs = []
-    for gi, (task, snap) in enumerate(zip(tasks, snaps)):
+    for gi, (task, snap) in enumerate(zip(tasks, snaps, strict=True)):
         labels = {"step": str(step), "policy_version": str(gen.policy_version), "prompt": task.id}
         fn = _branched_group if cfg.branch_factor > 1 else _flat_group
         jobs.append(fn(client, task, snap, tok, gen, cfg, trace, labels, gi))
     results = await asyncio.gather(*jobs, return_exceptions=True)
-    groups: List[List[Trajectory]] = []
-    for task, r in zip(tasks, results):
+    groups: list[list[Trajectory]] = []
+    for task, r in zip(tasks, results, strict=True):
         if isinstance(r, BaseException):
             # A group that could not start (admission deadline, spawner
             # failure) is an infrastructure loss, never a zero reward.
@@ -123,7 +124,7 @@ async def collect(client, tasks: Sequence[TaskInfo], snaps, tok, gen, cfg: StepC
     return groups
 
 
-def step_metrics(groups: List[List[Trajectory]], cfg: StepConfig) -> Dict[str, float]:
+def step_metrics(groups: list[list[Trajectory]], cfg: StepConfig) -> dict[str, float]:
     flat = [t for g in groups for t in g]
     rewards = [[t.reward for t in g] for g in groups]
     valid = [t.reward for t in flat if t.reward is not None]
@@ -143,16 +144,16 @@ def step_metrics(groups: List[List[Trajectory]], cfg: StepConfig) -> Dict[str, f
     return m
 
 
-def build_batch(groups: List[List[Trajectory]], mode: str):
+def build_batch(groups: list[list[Trajectory]], mode: str):
     """Trajectories and advantages for the trainer. Infrastructure errors and
     groups with fewer than two valid rollouts are dropped."""
-    trajs: List[Trajectory] = []
-    advs: List[float] = []
+    trajs: list[Trajectory] = []
+    advs: list[float] = []
     for g in groups:
         a = grpo.advantages([t.reward for t in g], mode)
         if a is None:
             continue
-        for t, adv in zip(g, a):
+        for t, adv in zip(g, a, strict=True):
             if adv is not None and t.model_tokens > 0:
                 trajs.append(t)
                 advs.append(adv)

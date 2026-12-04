@@ -43,7 +43,7 @@ def chart_e1(d, md):
     fams = sorted({r["family"] for r in d["rows"]})
     fig, axes = plt.subplots(1, len(fams), figsize=(4.2 * len(fams), 3.4), sharey=False)
     md.append("| Family | Mode | G | p50 ms | p99 ms |\n|---|---|---|---|---|")
-    for ax, fam in zip(axes, fams):
+    for ax, fam in zip(axes, fams, strict=True):
         for mode in ("f1", "f2", "f3"):
             rs = [r for r in d["rows"] if r["family"] == fam and r["mode"] == mode and "group_ms" in r]
             if not rs:
@@ -121,7 +121,7 @@ def chart_e6(d, md):
     md.append("| Shape | Command s/leaf | Env s/leaf | Prefill tokens/leaf | Prefix hit rate | Wall s |\n|---|---|---|---|---|---|")
     for s in shapes:
         rs = agg[s]
-        m = lambda k: sum(r[k] for r in rs) / len(rs)  # noqa: E731
+        m = lambda k, rs=rs: sum(r[k] for r in rs) / len(rs)  # noqa: E731
         md.append(f"| {s} | {m('command_s_per_leaf'):.2f} | {m('env_s_per_leaf'):.2f} | {m('prefill_tokens_per_leaf'):.0f} | {m('prefix_hit_rate'):.2f} | {m('wall_s'):.1f} |")
     fig.text(0.01, 0.005, caption(d, f"; {len(agg['flat'])} reps"), fontsize=7, color="#555")
     fig.tight_layout(rect=(0, 0.05, 1, 1))

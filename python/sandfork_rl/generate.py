@@ -21,14 +21,15 @@ import json
 import math
 import time
 import urllib.request
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Protocol, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
 
 
 @dataclass
 class GenOutput:
-    token_ids: List[int]
-    logprobs: List[float]
+    token_ids: list[int]
+    logprobs: list[float]
     policy_version: int
     finish_reason: str = "stop"
     #: Prompt tokens served from the prefix cache, when the generator reports it.
@@ -42,11 +43,11 @@ class GenOutput:
 class Tokenizer(Protocol):
     eos_id: int
 
-    def encode(self, text: str) -> List[int]: ...
+    def encode(self, text: str) -> list[int]: ...
 
     def decode(self, ids: Sequence[int]) -> str: ...
 
-    def chat_prompt(self, system: str, user: str) -> List[int]: ...
+    def chat_prompt(self, system: str, user: str) -> list[int]: ...
 
 
 class ByteTokenizer:
@@ -58,13 +59,13 @@ class ByteTokenizer:
     vocab_size = 259
     eos_id = EOS
 
-    def encode(self, text: str) -> List[int]:
+    def encode(self, text: str) -> list[int]:
         return list(text.encode("utf-8"))
 
     def decode(self, ids: Sequence[int]) -> str:
         return bytes(i for i in ids if i < 256).decode("utf-8", errors="replace")
 
-    def chat_prompt(self, system: str, user: str) -> List[int]:
+    def chat_prompt(self, system: str, user: str) -> list[int]:
         return [self.BOS] + self.encode(f"<system>{system}</system>\n<user>{user}</user>\n<assistant>")
 
 
@@ -76,13 +77,13 @@ class HFTokenizer:
         self.tok = tok
         self.eos_id = tok.eos_token_id if tok.eos_token_id is not None else 0
 
-    def encode(self, text: str) -> List[int]:
+    def encode(self, text: str) -> list[int]:
         return self.tok.encode(text, add_special_tokens=False)
 
     def decode(self, ids: Sequence[int]) -> str:
         return self.tok.decode(list(ids), skip_special_tokens=False)
 
-    def chat_prompt(self, system: str, user: str) -> List[int]:
+    def chat_prompt(self, system: str, user: str) -> list[int]:
         if getattr(self.tok, "chat_template", None):
             msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
             return list(self.tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=True))
@@ -92,10 +93,10 @@ class HFTokenizer:
 class Generator(Protocol):
     policy_version: int
 
-    async def generate(self, prompt_ids: List[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0) -> GenOutput: ...
+    async def generate(self, prompt_ids: list[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0) -> GenOutput: ...
 
 
-def _stop_at(text_of, ids: List[int], stop: Sequence[str]) -> int:
+def _stop_at(text_of, ids: list[int], stop: Sequence[str]) -> int:
     """Length of the shortest prefix of ``ids`` whose text contains a stop
     string, stop string included; ``len(ids)`` if none appears."""
     for n in range(1, len(ids) + 1):
@@ -121,14 +122,14 @@ class ScriptedGenerator:
         self.policy_version = 0
         self.seconds_per_token = seconds_per_token
         self.prefill_seconds_per_token = prefill_seconds_per_token
-        self.returned: Dict[int, List[List[int]]] = {}
+        self.returned: dict[int, list[list[int]]] = {}
         #: Prefix cache for the branching experiment: hashes of full blocks.
         self.block = 16
-        self._blocks: Dict[int, int] = {}
+        self._blocks: dict[int, int] = {}
         self.prefill_total = 0
         self.prefill_cached = 0
 
-    def _prefix_hits(self, ids: List[int]) -> int:
+    def _prefix_hits(self, ids: list[int]) -> int:
         h, hit, cached = 0, 0, True
         for i in range(0, len(ids) - len(ids) % self.block, self.block):
             h = hash((h, tuple(ids[i : i + self.block])))
@@ -139,7 +140,7 @@ class ScriptedGenerator:
                 self._blocks[h] = 1
         return hit
 
-    async def generate(self, prompt_ids: List[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0, turn: int = 0) -> GenOutput:
+    async def generate(self, prompt_ids: list[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0, turn: int = 0) -> GenOutput:
         t0 = time.monotonic()
         text = self.actions[turn] if turn < len(self.actions) else self.actions[-1]
         ids = self.tok.encode(text)[:max_new_tokens]
@@ -170,7 +171,7 @@ class HFGenerator:
         self.top_k_entropy = top_k_entropy
         self._lock = asyncio.Lock()
 
-    def _generate_sync(self, prompt_ids: List[int], max_new_tokens: int, stop: Sequence[str], temperature: float) -> GenOutput:
+    def _generate_sync(self, prompt_ids: list[int], max_new_tokens: int, stop: Sequence[str], temperature: float) -> GenOutput:
         import torch
 
         t0 = time.monotonic()
@@ -178,9 +179,9 @@ class HFGenerator:
         was_training = model.training
         model.eval()
         ids = torch.tensor([prompt_ids], device=self.device)
-        out_ids: List[int] = []
-        out_lp: List[float] = []
-        entropies: List[float] = []
+        out_ids: list[int] = []
+        out_lp: list[float] = []
+        entropies: list[float] = []
         past = None
         finish = "length"
         with torch.no_grad():
@@ -209,7 +210,7 @@ class HFGenerator:
         ent = sum(entropies) / len(entropies) if entropies else 0.0
         return GenOutput(out_ids, out_lp, self.policy_version, finish, 0, len(prompt_ids), ent, time.monotonic() - t0)
 
-    async def generate(self, prompt_ids: List[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0, turn: int = 0) -> GenOutput:
+    async def generate(self, prompt_ids: list[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0, turn: int = 0) -> GenOutput:
         async with self._lock:  # one model, one forward pass at a time
             return await asyncio.to_thread(self._generate_sync, prompt_ids, max_new_tokens, stop, temperature)
 
@@ -240,7 +241,7 @@ class HTTPGenerator:
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
             return json.loads(r.read())
 
-    def _generate_sync(self, prompt_ids: List[int], max_new_tokens: int, stop: Sequence[str], temperature: float) -> GenOutput:
+    def _generate_sync(self, prompt_ids: list[int], max_new_tokens: int, stop: Sequence[str], temperature: float) -> GenOutput:
         t0 = time.monotonic()
         if self.api == "tokenmill":
             r = self._post("/v1/generate", {"prompt_token_ids": prompt_ids, "max_new_tokens": max_new_tokens, "stop": list(stop), "include_stop": True, "logprobs": True, "temperature": temperature})
@@ -256,7 +257,7 @@ class HTTPGenerator:
         cached = int(r.get("usage", {}).get("prompt_tokens_details", {}) .get("cached_tokens", 0) or 0)
         return GenOutput(ids, [float(x) for x in lps["token_logprobs"]], self.policy_version, ch.get("finish_reason", "stop"), cached, len(prompt_ids), 0.0, time.monotonic() - t0)
 
-    async def generate(self, prompt_ids: List[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0, turn: int = 0) -> GenOutput:
+    async def generate(self, prompt_ids: list[int], *, max_new_tokens: int, stop: Sequence[str], temperature: float = 1.0, turn: int = 0) -> GenOutput:
         return await asyncio.to_thread(self._generate_sync, prompt_ids, max_new_tokens, stop, temperature)
 
     def push_adapter(self, path: str, version: int) -> None:

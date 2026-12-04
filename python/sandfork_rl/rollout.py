@@ -21,8 +21,9 @@ reward of zero.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, List, Optional
+from typing import Optional
 
 from . import tools
 from .tasks import TaskInfo
@@ -51,8 +52,8 @@ class RolloutState:
     checkpoint_turn: int = -1
     done: bool = False
     #: Groups created by restores, which the orchestrator must release.
-    extra_groups: List[object] = field(default_factory=list)
-    returned: List[List[int]] = field(default_factory=list)
+    extra_groups: list[object] = field(default_factory=list)
+    returned: list[list[int]] = field(default_factory=list)
 
 
 def start(task: TaskInfo, tok, sandbox, group_id: str = "") -> RolloutState:

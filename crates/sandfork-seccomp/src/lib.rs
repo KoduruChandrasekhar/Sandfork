@@ -68,10 +68,10 @@ pub const CLONE_NS_BITS: &[u64] = &[
 /// `personality(2)` values that stay allowed: `PER_LINUX` and the query value.
 const PERSONALITY_OK: &[u64] = &[0, 0xffff_ffff];
 
-fn d(name: &'static str, nr: libc::c_long, group: &'static str, why: &'static str) -> Deny {
+fn d(name: &'static str, nr: i64, group: &'static str, why: &'static str) -> Deny {
     Deny {
         name,
-        nr: nr as i64,
+        nr,
         errno: libc::EPERM,
         when: When::Always,
         group,
@@ -109,7 +109,7 @@ pub fn policy() -> Vec<Deny> {
         d("mount_setattr", libc::SYS_mount_setattr, MNT, MNT_WHY),
         Deny {
             name: "clone",
-            nr: libc::SYS_clone as i64,
+            nr: libc::SYS_clone,
             errno: libc::EPERM,
             when: When::AnyBit { arg: 0, bits: CLONE_NS_BITS },
             group: "process creation with namespace flags",
@@ -117,7 +117,7 @@ pub fn policy() -> Vec<Deny> {
         },
         Deny {
             name: "clone3",
-            nr: libc::SYS_clone3 as i64,
+            nr: libc::SYS_clone3,
             errno: libc::ENOSYS,
             when: When::Always,
             group: "process creation with namespace flags",
@@ -155,7 +155,7 @@ pub fn policy() -> Vec<Deny> {
         d("name_to_handle_at", libc::SYS_name_to_handle_at, LEG, LEG_WHY),
         Deny {
             name: "personality",
-            nr: libc::SYS_personality as i64,
+            nr: libc::SYS_personality,
             errno: libc::EPERM,
             when: When::NotIn { arg: 0, allowed: PERSONALITY_OK },
             group: LEG,
@@ -312,11 +312,7 @@ mod tests {
     fn each_namespace_bit_is_refused_for_clone() {
         let progs = compile(&policy()).unwrap();
         for bit in CLONE_NS_BITS {
-            let got = errno_in_child(
-                &progs,
-                libc::SYS_clone as i64,
-                [*bit | libc::SIGCHLD as u64, 0, 0],
-            );
+            let got = errno_in_child(&progs, libc::SYS_clone, [*bit | libc::SIGCHLD as u64, 0, 0]);
             assert_eq!(got, libc::EPERM, "clone with bit {bit:#x}");
         }
     }
@@ -324,19 +320,13 @@ mod tests {
     #[test]
     fn ordinary_calls_still_work() {
         let progs = compile(&policy()).unwrap();
-        assert_eq!(
-            errno_in_child(&progs, libc::SYS_getpid as i64, [0, 0, 0]),
-            0
-        );
+        assert_eq!(errno_in_child(&progs, libc::SYS_getpid, [0, 0, 0]), 0);
         // PER_LINUX and the query value stay allowed.
         assert_eq!(
-            errno_in_child(&progs, libc::SYS_personality as i64, [0xffff_ffff, 0, 0]),
+            errno_in_child(&progs, libc::SYS_personality, [0xffff_ffff, 0, 0]),
             0
         );
-        assert_eq!(
-            errno_in_child(&progs, libc::SYS_personality as i64, [0, 0, 0]),
-            0
-        );
+        assert_eq!(errno_in_child(&progs, libc::SYS_personality, [0, 0, 0]), 0);
     }
 
     #[test]

@@ -24,16 +24,17 @@ from __future__ import annotations
 import ast
 import io
 import tokenize
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator, List, Optional, Tuple
+from typing import Optional
 
 
 @dataclass(frozen=True)
 class Mutation:
     file: str
     start_line: int
-    old: Tuple[str, ...]
-    new: Tuple[str, ...]
+    old: tuple[str, ...]
+    new: tuple[str, ...]
     operator: str
     description: str
 
@@ -60,18 +61,18 @@ CMP_SWAPS = {ast.Lt: "<=", ast.LtE: "<", ast.Gt: ">=", ast.GtE: ">", ast.Eq: "!=
 CMP_TEXT = {ast.Lt: "<", ast.LtE: "<=", ast.Gt: ">", ast.GtE: ">=", ast.Eq: "==", ast.NotEq: "!="}
 
 
-def _segment(src_lines: List[str], node: ast.AST) -> Optional[Tuple[int, int, int, int]]:
+def _segment(src_lines: list[str], node: ast.AST) -> Optional[tuple[int, int, int, int]]:
     if not hasattr(node, "lineno") or node.end_lineno is None:
         return None
     return node.lineno, node.col_offset, node.end_lineno, node.end_col_offset
 
 
-def _replace_span(src_lines: List[str], line: int, col: int, end_col: int, text: str) -> Tuple[str, str]:
+def _replace_span(src_lines: list[str], line: int, col: int, end_col: int, text: str) -> tuple[str, str]:
     old = src_lines[line - 1]
     return old, old[:col] + text + old[end_col:]
 
 
-def _op_token_col(src_lines: List[str], left: ast.AST, right: ast.AST, op_text: str) -> Optional[Tuple[int, int]]:
+def _op_token_col(src_lines: list[str], left: ast.AST, right: ast.AST, op_text: str) -> Optional[tuple[int, int]]:
     """Find the column of a binary or comparison operator between two
     operands on one line, using the tokenizer so strings never match."""
     if left.end_lineno != right.lineno:
@@ -93,8 +94,8 @@ class _Sites(ast.NodeVisitor):
         self.src = src
         self.lines = src.split("\n")
         self.file = file
-        self.out: List[Mutation] = []
-        self._funcs: List[ast.AST] = []
+        self.out: list[Mutation] = []
+        self._funcs: list[ast.AST] = []
 
     def _single(self, line: int, new_line: str, op: str, desc: str) -> None:
         old = self.lines[line - 1]
@@ -237,13 +238,13 @@ class _Sites(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def mutants(src: str, file: str) -> List[Mutation]:
+def mutants(src: str, file: str) -> list[Mutation]:
     """Every single-site mutant of a module, deduplicated, in source order.
     Each one is checked to still parse."""
     v = _Sites(src, file)
     v.visit(ast.parse(src))
     seen = set()
-    out: List[Mutation] = []
+    out: list[Mutation] = []
     for m in sorted(v.out, key=lambda m: (m.start_line, m.operator, m.new)):
         key = (m.start_line, m.new)
         if key in seen:
@@ -257,7 +258,7 @@ def mutants(src: str, file: str) -> List[Mutation]:
     return out
 
 
-def iter_operators(muts: List[Mutation]) -> Iterator[Tuple[str, int]]:
+def iter_operators(muts: list[Mutation]) -> Iterator[tuple[str, int]]:
     counts: dict = {}
     for m in muts:
         counts[m.operator] = counts.get(m.operator, 0) + 1

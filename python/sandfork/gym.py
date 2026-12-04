@@ -16,7 +16,7 @@ with ``reward = None`` and ``info["infra_error"]``: never a zero.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Optional
 
 from .client import Client, Group, Sandbox, connect
 
@@ -34,7 +34,7 @@ class SandforkEnv:
         self.turn = 0
         self.prompt = ""
 
-    async def reset(self) -> Tuple[str, Dict[str, Any]]:
+    async def reset(self) -> tuple[str, dict[str, Any]]:
         from sandfork_rl import tools
         from sandfork_rl.tasks import load_task
 
@@ -52,14 +52,14 @@ class SandforkEnv:
         self.prompt = tools.render_prompt(task)
         return self.prompt, {"sandbox": self.sandbox.id, "snapshot": snap.id}
 
-    async def step(self, action: str) -> Tuple[str, Optional[float], bool, Dict[str, Any]]:
-        from sandfork_rl import tools
+    async def step(self, action: str) -> tuple[str, Optional[float], bool, dict[str, Any]]:
         from sandfork import SandforkError
+        from sandfork_rl import tools
 
         assert self.sandbox is not None, "call reset() first"
         self.turn += 1
         call = tools.parse_tool_call(action)
-        info: Dict[str, Any] = {"turn": self.turn}
+        info: dict[str, Any] = {"turn": self.turn}
         try:
             if call is not None and call.name == "submit":
                 return await self._finish(call, info)
@@ -73,7 +73,7 @@ class SandforkEnv:
             return await self._finish(None, info, obs)
         return tools.format_observation(obs), 0.0, False, info
 
-    async def _finish(self, call, info, obs: str = "") -> Tuple[str, Optional[float], bool, Dict[str, Any]]:
+    async def _finish(self, call, info, obs: str = "") -> tuple[str, Optional[float], bool, dict[str, Any]]:
         from sandfork_rl import tools
 
         if call is not None:

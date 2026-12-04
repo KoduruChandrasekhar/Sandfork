@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Callable, Dict, List, Tuple
+from collections.abc import Callable
 
 # ---------------------------------------------------------------- shared grader
 
@@ -37,7 +37,7 @@ def _write(path: str, text: str) -> None:
         f.write(text)
 
 
-def _task_toml(tid: str, family: str, base: str, tools: List[str], allowed: List[str], *, fixture: str = "", steps: List[str] = (), warm: str = "", command: str, total: int, reward: str, limits: Dict[str, int], max_turns: int = 8) -> str:
+def _task_toml(tid: str, family: str, base: str, tools: list[str], allowed: list[str], *, fixture: str = "", steps: list[str] = (), warm: str = "", command: str, total: int, reward: str, limits: dict[str, int], max_turns: int = 8) -> str:
     prep = []
     if fixture:
         prep.append(f'fixture = "{fixture}"')
@@ -75,7 +75,7 @@ version = "script-v1"
 """
 
 
-def _grade(task_dir: str, workspace: str, python: str) -> Tuple[int, int]:
+def _grade(task_dir: str, workspace: str, python: str) -> tuple[int, int]:
     """Run a script grader the way the daemon does: cwd is the workspace and
     the grader directory stands in for /grader."""
     hidden = os.path.abspath(os.path.join(task_dir, "hidden"))
@@ -94,7 +94,7 @@ NAMES = ["Ada", "Ravi", "Mei", "Tomas", "Lena", "Kofi", "Iris", "Omar", "Priya",
 ITEMS = [("apples", 0.45), ("notebooks", 2.35), ("tickets", 12.5), ("cables", 7.8), ("lamps", 23.99), ("boxes", 1.15), ("pens", 0.89), ("tiles", 3.4)]
 
 
-def _math_problem(rng: random.Random) -> Tuple[str, float, str]:
+def _math_problem(rng: random.Random) -> tuple[str, float, str]:
     kind = rng.randrange(6)
     who = rng.choice(NAMES)
     if kind == 0:
@@ -151,7 +151,7 @@ def gen_math(out: str, n: int, seed: int = 11) -> dict:
 REGIONS = ["north", "south", "east", "west", "central", "coastal", "inland", "metro"]
 
 
-def _data_question(rng: random.Random, data) -> Tuple[str, float, str]:
+def _data_question(rng: random.Random, data) -> tuple[str, float, str]:
     import numpy as np
 
     region = rng.randrange(len(REGIONS))
@@ -261,7 +261,7 @@ print(json.dumps({"passed": passed, "total": len(spec["checks"])}))
 WORDS = ["alpha", "bravo", "cedar", "delta", "ember", "fjord", "gable", "harbor", "indigo", "juniper", "kestrel", "lumen", "maple", "nectar", "onyx", "pylon"]
 
 
-def _sh(rng: random.Random) -> Tuple[str, Dict[str, str], List[dict], str]:
+def _sh(rng: random.Random) -> tuple[str, dict[str, str], list[dict], str]:
     """(prompt, files to create, checks, reference solution script)."""
     import hashlib
 
@@ -367,7 +367,7 @@ def gen_shell(out: str, n: int, seed: int = 17) -> dict:
 # ---------------------------------------------------------------- validation
 
 
-def validate_answer_task(task_dir: str, python: str) -> Tuple[bool, str]:
+def validate_answer_task(task_dir: str, python: str) -> tuple[bool, str]:
     """The reference answer scores 1, an empty workspace scores 0."""
     sol = json.load(open(os.path.join(task_dir, "solution.json")))
     with tempfile.TemporaryDirectory() as ws:
@@ -380,7 +380,7 @@ def validate_answer_task(task_dir: str, python: str) -> Tuple[bool, str]:
     return True, ""
 
 
-def validate_shell_task(task_dir: str, python: str) -> Tuple[bool, str]:
+def validate_shell_task(task_dir: str, python: str) -> tuple[bool, str]:
     """The reference script passes every check three times in a row; the
     untouched repository fails at least one check."""
     results = []
@@ -401,4 +401,4 @@ def validate_shell_task(task_dir: str, python: str) -> Tuple[bool, str]:
     return True, ""
 
 
-GENERATORS: Dict[str, Callable] = {"math-tool": gen_math, "data-analysis": gen_data, "shell-ops": gen_shell}
+GENERATORS: dict[str, Callable] = {"math-tool": gen_math, "data-analysis": gen_data, "shell-ops": gen_shell}

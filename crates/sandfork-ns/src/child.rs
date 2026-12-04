@@ -219,9 +219,13 @@ pub fn build_world(cfg: &SandboxCfg, t: &mut StepTimer) -> Result<()> {
     // Lower layers are listed top first and are read-only by construction.
     // Paths are relative to the working directory to keep the option string
     // short: the legacy mount API caps it at one page.
+    let mut lowers = cfg.lowers.clone();
+    // Identical adjacent seals resolve to the same layer directory, which
+    // overlayfs can reject when repeated in the lowerdir list.
+    lowers.dedup();
     let mut opts = format!(
         "lowerdir={},upperdir={},workdir={}",
-        cfg.lowers.join(":"),
+        lowers.join(":"),
         cfg.upper,
         cfg.work
     );

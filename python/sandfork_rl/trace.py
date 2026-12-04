@@ -12,18 +12,19 @@ import json
 import os
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Optional
 
 
 class Trace:
     def __init__(self, name: str = "sandfork"):
         self.name = name
         self.t0 = time.monotonic()
-        self.events: List[Dict[str, Any]] = []
+        self.events: list[dict[str, Any]] = []
         self._lock = threading.Lock()
-        self._tids: Dict[str, int] = {}
-        self.totals: Dict[str, float] = {}
+        self._tids: dict[str, int] = {}
+        self.totals: dict[str, float] = {}
 
     def _tid(self, track: str) -> int:
         with self._lock:
@@ -45,9 +46,9 @@ class Trace:
             self.totals[key] = self.totals.get(key, 0.0) + dur_us / 1e6
 
     @contextmanager
-    def span(self, track: str, name: str, **args: Any) -> Iterator[Dict[str, Any]]:
+    def span(self, track: str, name: str, **args: Any) -> Iterator[dict[str, Any]]:
         start = self.now_us()
-        extra: Dict[str, Any] = {}
+        extra: dict[str, Any] = {}
         try:
             yield extra
         finally:
@@ -57,12 +58,12 @@ class Trace:
         with self._lock:
             self.events.append({"ph": "C", "name": name, "pid": 1, "ts": self.now_us(), "args": values})
 
-    def save(self, path: str, metadata: Optional[Dict[str, Any]] = None) -> str:
+    def save(self, path: str, metadata: Optional[dict[str, Any]] = None) -> str:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, "w") as f:
             json.dump({"traceEvents": self.events, "displayTimeUnit": "ms", "otherData": metadata or {}}, f)
         return path
 
-    def breakdown(self) -> Dict[str, float]:
+    def breakdown(self) -> dict[str, float]:
         """Seconds per category, summed over tracks (concurrent spans add up)."""
         return dict(sorted(self.totals.items()))

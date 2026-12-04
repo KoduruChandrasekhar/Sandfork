@@ -24,7 +24,6 @@ import asyncio
 import json
 import os
 import platform
-import statistics
 import subprocess
 import sys
 import time
@@ -226,7 +225,7 @@ async def e3(client, reps: int, duration: float = 60.0) -> dict:
         interval = 0.25
         t_end = time.monotonic() + duration
 
-        async def one(t_arrive):
+        async def one(t_arrive, sem=sem, waits=waits, done=done, lat=lat):
             async with sem:
                 waits.append(time.monotonic() - t_arrive)
                 gen = ScriptedGenerator(tok, script, seconds_per_token=0.0005)

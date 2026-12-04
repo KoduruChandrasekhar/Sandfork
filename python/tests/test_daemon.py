@@ -131,7 +131,7 @@ async def test_exec_retried_with_the_same_request_id_never_runs_twice(client):
         for i in range(12):
             req = pb.ExecRequest(request_id=f"counter-{i}-{os.getpid()}", sandbox_id=sbx.id, shell="sleep 0.05; echo x >> /workspace/counter; wc -l < /workspace/counter", timeout=None)
 
-            async def consume():
+            async def consume(req=req):
                 out = b""
                 async for ev in client._stub.Exec(req):
                     if ev.WhichOneof("event") == "stdout":

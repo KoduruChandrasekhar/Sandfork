@@ -28,11 +28,12 @@ the batch, not per sequence. Asymmetric clipping, ``eps_low = 0.2`` and
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence
+from typing import Optional
 
 
-def advantages(rewards: Sequence[Optional[float]], mode: str = "dr_grpo", eps: float = 1e-6) -> Optional[List[Optional[float]]]:
+def advantages(rewards: Sequence[Optional[float]], mode: str = "dr_grpo", eps: float = 1e-6) -> Optional[list[Optional[float]]]:
     """Advantages for one group. ``None`` rewards (infrastructure errors) get
     ``None``. Returns ``None`` for the whole group if fewer than two rewards
     are valid."""
@@ -41,7 +42,7 @@ def advantages(rewards: Sequence[Optional[float]], mode: str = "dr_grpo", eps: f
         return None
     n = len(valid)
     mean = sum(valid) / n
-    out: List[Optional[float]] = []
+    out: list[Optional[float]] = []
     if mode == "dr_grpo":
         out = [None if r is None else r - mean for r in rewards]
     elif mode == "grpo":
@@ -126,7 +127,7 @@ def token_logprobs(model, input_ids, attention_mask=None):
     return torch.cat([torch.zeros_like(picked[:, :1]), picked], dim=1)
 
 
-def summarize_groups(groups: Sequence[Sequence[Optional[float]]]) -> Dict[str, float]:
+def summarize_groups(groups: Sequence[Sequence[Optional[float]]]) -> dict[str, float]:
     """Group-level statistics for one step: how many groups had reward
     variance (and so taught something)."""
     useful = dropped = 0

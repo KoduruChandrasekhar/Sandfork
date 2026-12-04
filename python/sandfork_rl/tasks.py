@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import tomllib
 from dataclasses import dataclass, field
-from typing import List
 
 
 @dataclass
@@ -14,10 +13,10 @@ class TaskInfo:
     family: str
     dir: str
     prompt: str
-    tools: List[str] = field(default_factory=list)
+    tools: list[str] = field(default_factory=list)
     max_turns: int = 12
     timeout_s: int = 180
-    allowed_paths: List[str] = field(default_factory=list)
+    allowed_paths: list[str] = field(default_factory=list)
     warm_process: str = ""
 
 
@@ -40,7 +39,7 @@ def load_task(task_dir: str) -> TaskInfo:
     )
 
 
-def find_tasks(root: str, family: str = "") -> List[str]:
+def find_tasks(root: str, family: str = "") -> list[str]:
     """Every task directory under ``root`` (optionally one family), sorted."""
     out = []
     base = os.path.join(root, family) if family else root

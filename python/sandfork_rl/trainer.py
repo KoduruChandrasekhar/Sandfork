@@ -13,8 +13,8 @@ token-level clipped policy gradient.
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
 
 from .grpo import LossConfig, policy_loss, token_logprobs
 from .trajectory import Trajectory
@@ -44,7 +44,7 @@ def apply_lora(model, cfg: TrainConfig):
         raise ValueError(f"none of the LoRA targets {list(cfg.lora_targets)} exist in this model")
     lc = LoraConfig(r=cfg.lora_rank, lora_alpha=cfg.lora_alpha, target_modules=targets, lora_dropout=0.0, bias="none", task_type="CAUSAL_LM")
     model = get_peft_model(model, lc)
-    for n, p in model.named_parameters():
+    for _n, p in model.named_parameters():
         if p.requires_grad:
             p.data = p.data.float()
     return model
@@ -69,11 +69,11 @@ def disable_dropout(model) -> int:
     return n
 
 
-def pack(trajs: Sequence[Trajectory], max_tokens: int) -> List[List[int]]:
+def pack(trajs: Sequence[Trajectory], max_tokens: int) -> list[list[int]]:
     """Group trajectory indices into micro-batches of similar length."""
     order = sorted(range(len(trajs)), key=lambda i: len(trajs[i]))
-    batches: List[List[int]] = []
-    cur: List[int] = []
+    batches: list[list[int]] = []
+    cur: list[int] = []
     longest = 0
     for i in order:
         n = len(trajs[i])
@@ -105,7 +105,7 @@ class Trainer:
         self.scaler = torch.amp.GradScaler("cuda", enabled=device.startswith("cuda"))
         self.version = 0
 
-    def _tensors(self, trajs: Sequence[Trajectory], idx: List[int], advs: Sequence[float]):
+    def _tensors(self, trajs: Sequence[Trajectory], idx: list[int], advs: Sequence[float]):
         import torch
 
         T = max(len(trajs[i]) for i in idx)
@@ -127,7 +127,7 @@ class Trainer:
         d = self.device
         return ids.to(d), attn.to(d), mask.to(d), lgen.to(d), adv.to(d)
 
-    def step(self, trajs: Sequence[Trajectory], advs: Sequence[float]) -> Dict[str, float]:
+    def step(self, trajs: Sequence[Trajectory], advs: Sequence[float]) -> dict[str, float]:
         """One training step on a batch of trajectories with their advantages.
         Gradients accumulate over micro-batches, weighted so the loss is the
         token-level mean over the *whole* batch."""
@@ -136,7 +136,7 @@ class Trainer:
         t0 = time.monotonic()
         self.model.train()
         total_tokens = sum(t.model_tokens for t in trajs) or 1
-        metrics: Dict[str, float] = {"mismatch_mean": 0.0, "mismatch_max": 0.0, "ratio_off_frac": 0.0, "clip_frac": 0.0, "loss": 0.0}
+        metrics: dict[str, float] = {"mismatch_mean": 0.0, "mismatch_max": 0.0, "ratio_off_frac": 0.0, "clip_frac": 0.0, "loss": 0.0}
         timing = {"forward": 0.0, "backward": 0.0, "optimizer": 0.0}
         for _ in range(self.cfg.optimizer_steps):
             self.opt.zero_grad(set_to_none=True)
@@ -173,6 +173,6 @@ class Trainer:
         metrics["policy_version"] = float(self.version)
         return metrics
 
-    def adapter_state(self) -> Dict[str, "object"]:
+    def adapter_state(self) -> dict[str, object]:
         """The LoRA A and B matrices: what an adapter push sends."""
         return {n: p.detach().to("cpu").clone() for n, p in self.model.named_parameters() if p.requires_grad}

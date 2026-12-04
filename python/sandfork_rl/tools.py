@@ -26,8 +26,9 @@ from __future__ import annotations
 import json
 import re
 import shlex
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Sequence
+from typing import Any, Optional
 
 TOOL_OPEN, TOOL_CLOSE = "<tool>", "</tool>"
 OBS_OPEN, OBS_CLOSE = "<obs>", "</obs>"
@@ -51,7 +52,7 @@ Call submit when you are done."""
 @dataclass
 class ToolCall:
     name: str
-    args: Dict[str, Any] = field(default_factory=dict)
+    args: dict[str, Any] = field(default_factory=dict)
     #: Set when the call could not be parsed; ``name`` is then ``"invalid"``.
     error: Optional[str] = None
 

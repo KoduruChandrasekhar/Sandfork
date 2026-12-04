@@ -144,11 +144,12 @@ fn mount_overlay(
         std::fs::create_dir_all(scratch.join(d)).map_err(|e| fail(e.to_string()))?;
     }
     std::fs::create_dir_all(at).map_err(|e| fail(e.to_string()))?;
-    let lowers: Vec<String> = layers_bottom_first
+    let mut lowers: Vec<String> = layers_bottom_first
         .iter()
         .rev()
         .map(|l| store.layer_root(l).to_string_lossy().into_owned())
         .collect();
+    lowers.dedup();
     let opts = format!(
         "lowerdir={},upperdir={},workdir={},userxattr",
         lowers.join(":"),
