@@ -71,7 +71,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: bash scripts/cargo.sh build --workspace
-      - run: unshare -Ur bash -c 'SANDFORK_REQUIRE_NS=1 bash scripts/cargo.sh test -p sandfork-layers --test overlay_model'
+      - run: unshare -U --map-current-user bash -c 'SANDFORK_REQUIRE_NS=1 bash scripts/cargo.sh test -p sandfork-layers --test overlay_model'
 
   bench-t3:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
