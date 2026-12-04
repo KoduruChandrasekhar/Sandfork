@@ -479,10 +479,7 @@ pub fn parse_pytest_summary(output: &str) -> Option<Counts> {
         };
         let (head, tail) = line.split_at(idx);
         let secs = tail[4..].trim();
-        let numeric = secs
-            .split(|c: char| c == 's' || c == ' ')
-            .next()
-            .unwrap_or("");
+        let numeric = secs.split(['s', ' ']).next().unwrap_or("");
         if numeric.is_empty() || numeric.parse::<f64>().is_err() {
             continue;
         }
