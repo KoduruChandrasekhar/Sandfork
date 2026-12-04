@@ -40,6 +40,8 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Probe
         run: bash scripts/probe.sh | tee probe.json
+      - name: Build workspace
+        run: bash scripts/cargo.sh build --workspace
       - name: Rust tests
         run: bash scripts/cargo.sh test --workspace
       - name: Namespace integration
