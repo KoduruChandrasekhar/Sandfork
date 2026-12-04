@@ -27,11 +27,9 @@ pub fn send_with_fds(sock: RawFd, data: &[u8], fds: &[RawFd]) -> io::Result<usiz
     msg.msg_iovlen = 1;
     if !fds.is_empty() {
         // SAFETY: CMSG_LEN and CMSG_SPACE are pure size computations.
-        let len =
-            unsafe { libc::CMSG_LEN((fds.len() * std::mem::size_of::<RawFd>()) as u32) } as usize;
+        let len = unsafe { libc::CMSG_LEN(std::mem::size_of_val(fds) as u32) } as usize;
         msg.msg_control = cbuf.as_mut_ptr().cast();
-        msg.msg_controllen =
-            unsafe { libc::CMSG_SPACE((fds.len() * std::mem::size_of::<RawFd>()) as u32) } as _;
+        msg.msg_controllen = unsafe { libc::CMSG_SPACE(std::mem::size_of_val(fds) as u32) } as _;
         // SAFETY: msg_control points at `cbuf`, which is large enough for one
         // cmsghdr carrying `fds.len()` descriptors, so FIRSTHDR is non-null and
         // CMSG_DATA stays inside the buffer.
@@ -43,7 +41,7 @@ pub fn send_with_fds(sock: RawFd, data: &[u8], fds: &[RawFd]) -> io::Result<usiz
             std::ptr::copy_nonoverlapping(
                 fds.as_ptr() as *const u8,
                 libc::CMSG_DATA(c),
-                fds.len() * std::mem::size_of::<RawFd>(),
+                std::mem::size_of_val(fds),
             );
         }
     }
