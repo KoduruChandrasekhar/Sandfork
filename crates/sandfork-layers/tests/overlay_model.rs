@@ -63,7 +63,7 @@ type Stage = (Vec<Op>, Vec<Op>);
 fn apply(root: &Path, op: &Op) -> io::Result<()> {
     use std::io::Write;
     let path = |i: &usize| root.join(PATHS[*i]);
-    let other = |m: &str| io::Error::new(io::ErrorKind::Other, m.to_string());
+    let other = |m: &str| io::Error::other(m.to_string());
     match op {
         Op::Write(p, data) => std::fs::OpenOptions::new()
             .write(true)
@@ -144,12 +144,12 @@ fn mount_overlay(
         std::fs::create_dir_all(scratch.join(d)).map_err(|e| fail(e.to_string()))?;
     }
     std::fs::create_dir_all(at).map_err(|e| fail(e.to_string()))?;
-    let mut lowers: Vec<String> = layers_bottom_first
+    let lowers: Vec<String> = layers_bottom_first
         .iter()
         .rev()
         .map(|l| store.layer_root(l).to_string_lossy().into_owned())
         .collect();
-    lowers.dedup();
+    let lowers = sandfork_ns::child::topmost_unique(&lowers);
     let opts = format!(
         "lowerdir={},upperdir={},workdir={},userxattr",
         lowers.join(":"),
@@ -325,6 +325,24 @@ fn main() {
         .unwrap_or_else(|_| std::env::temp_dir())
         .join(format!("sf-overlay-model-{}", std::process::id()));
     std::fs::create_dir_all(&work).expect("create work dir");
+
+    // Regression cases, run every time before the random search.
+    //
+    // Found by CI at 500 cases: deleting d1/a in two different stages seals
+    // two byte-identical deltas, which are one content-addressed layer, so
+    // the stack lists the same directory twice, non-adjacently. Overlayfs
+    // refused that mount with ELOOP.
+    let regressions: Vec<Vec<Stage>> = vec![vec![
+        (vec![Op::Delete(4)], vec![Op::Rename(7, 4)]),
+        (vec![Op::Delete(4)], vec![]),
+    ]];
+    for (i, stages) in regressions.iter().enumerate() {
+        if let Err(e) = run_case(&work, stages, 1_000_000 + i as u64) {
+            let _ = tree::remove_all(&work);
+            eprintln!("overlay_model: regression case {i} FAILED\n{e}");
+            std::process::exit(1);
+        }
+    }
 
     let mut runner = TestRunner::new(Config {
         cases,

@@ -20,6 +20,9 @@ use sandfork_spawner::{sandbox_cfg, CfgParams, SpawnerClient};
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 
+/// One named case of the suite.
+type Case = &'static dyn Fn(&Env);
+
 struct Env {
     store: Store,
     state: PathBuf,
@@ -703,7 +706,7 @@ fn main() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(50);
-    let tests: [(&str, &dyn Fn(&Env)); 7] = [
+    let tests: [(&str, Case); 7] = [
         ("identity", &identity),
         ("file_api", &file_api),
         ("timeouts_and_output", &timeouts_and_output),

@@ -187,6 +187,26 @@ fn loopback_up() -> Result<()> {
     Ok(())
 }
 
+/// Drop repeated layers from a lower-layer list (top first), keeping each
+/// layer's topmost occurrence.
+///
+/// Layers are content-addressed, so two seals with identical contents (the
+/// same file deleted at two different turns, say) are one layer, and a
+/// snapshot's stack can list it twice, not necessarily next to each other.
+/// Overlayfs refuses a directory that appears twice among the lowers
+/// (`ELOOP`). Keeping only the topmost copy changes nothing: every lookup
+/// reaches the top copy first, and the lower copy holds the same entries, so
+/// anything it could contribute (a file, a whiteout, a directory's members)
+/// is already contributed above it.
+pub fn topmost_unique(lowers_top_first: &[String]) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    lowers_top_first
+        .iter()
+        .filter(|l| seen.insert(l.as_str()))
+        .cloned()
+        .collect()
+}
+
 /// Mount everything, pivot into the new root, set hostname and loopback.
 /// On return the process is the mapped root of its namespace, in `/`.
 pub fn build_world(cfg: &SandboxCfg, t: &mut StepTimer) -> Result<()> {
@@ -219,10 +239,7 @@ pub fn build_world(cfg: &SandboxCfg, t: &mut StepTimer) -> Result<()> {
     // Lower layers are listed top first and are read-only by construction.
     // Paths are relative to the working directory to keep the option string
     // short: the legacy mount API caps it at one page.
-    let mut lowers = cfg.lowers.clone();
-    // Identical adjacent seals resolve to the same layer directory, which
-    // overlayfs can reject when repeated in the lowerdir list.
-    lowers.dedup();
+    let lowers = topmost_unique(&cfg.lowers);
     let mut opts = format!(
         "lowerdir={},upperdir={},workdir={}",
         lowers.join(":"),
@@ -418,4 +435,25 @@ pub fn drop_privileges(cfg: &SandboxCfg, t: &mut StepTimer) -> Result<()> {
     }
     t.mark("privs");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::topmost_unique;
+
+    fn v(x: &[&str]) -> Vec<String> {
+        x.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn repeated_layers_keep_their_topmost_occurrence() {
+        // Top first: X sits at the top and again lower down.
+        assert_eq!(
+            topmost_unique(&v(&["X", "Y", "X", "base"])),
+            v(&["X", "Y", "base"])
+        );
+        assert_eq!(topmost_unique(&v(&["X", "X", "Y"])), v(&["X", "Y"]));
+        assert_eq!(topmost_unique(&v(&["A", "B", "C"])), v(&["A", "B", "C"]));
+        assert!(topmost_unique(&[]).is_empty());
+    }
 }

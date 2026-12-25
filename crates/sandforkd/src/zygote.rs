@@ -34,13 +34,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub struct Zygote {
-    pub task_id: String,
     pub host: Arc<Sandbox>,
     chan: Arc<Mutex<OwnedFd>>,
     pub forks: AtomicU64,
     /// Sandboxes forked from this zygote that are still alive.
     pub live: AtomicU64,
-    pub rss_kb: u64,
     pub last_used: Mutex<Instant>,
 }
 
@@ -153,13 +151,12 @@ async fn create(d: &Arc<Daemon>, entry: &Arc<TaskEntry>) -> Result<Arc<Zygote>> 
     match started {
         Ok((chan, rss_kb)) => {
             d.metrics.inc("zygotes_started_total", 1.0);
+            d.metrics.set("zygote_last_ready_rss_kb", rss_kb as f64);
             Ok(Arc::new(Zygote {
-                task_id: spec.task.id.clone(),
                 host,
                 chan: Arc::new(Mutex::new(chan)),
                 forks: AtomicU64::new(0),
                 live: AtomicU64::new(0),
-                rss_kb,
                 last_used: Mutex::new(Instant::now()),
             }))
         }
@@ -422,11 +419,9 @@ pub async fn fork(
         purpose: Purpose::Rollout,
         root,
         snapshot: entry.snapshot.clone(),
-        base: entry.base.clone(),
         shim: tokio::sync::Mutex::new(ShimConn::from_fd(ctl).ctx("wrap control socket")?),
         pidfd,
         cgroup,
-        limits: limits.clone(),
         mem_est_mb: mem,
         counted: true,
         created: Instant::now(),

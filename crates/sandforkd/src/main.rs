@@ -333,13 +333,11 @@ fn main() {
             .clone()
             .unwrap_or_else(|| state_dir.join("wheels")),
         state_dir: state_dir.clone(),
-        socket: socket.clone(),
         level,
         bin_dir,
         rt_dir,
         memory_budget_mb: budget,
         max_sandboxes: args.max_sandboxes,
-        spawners: spawners.len(),
         default_lease: Duration::from_secs(args.lease_seconds.max(1)),
         squash_k: args.squash_k.max(1),
         gc_grace_s: args.gc_grace_seconds,

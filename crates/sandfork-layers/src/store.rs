@@ -100,6 +100,27 @@ CREATE INDEX IF NOT EXISTS mounts_sandbox ON mounts(sandbox);
 CREATE TABLE IF NOT EXISTS checkpoints(id TEXT PRIMARY KEY, sandbox TEXT NOT NULL, snapshot TEXT NOT NULL, images TEXT NOT NULL, turn INTEGER NOT NULL, created INTEGER NOT NULL);
 ";
 
+/// A sandbox's first process mounts its overlay as the sandbox's mapped
+/// root, resolving layer paths relative to the store root. With a
+/// subordinate-ID mapping that root is a different host user from the
+/// daemon's, so the store root must be searchable by others. It need not be
+/// listable: 0711 is enough. (`mktemp -d`, for one, creates 0700.)
+fn ensure_searchable(root: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(root)
+        .ctx("stat store root")?
+        .permissions()
+        .mode();
+    if mode & 0o111 != 0o111 {
+        std::fs::set_permissions(
+            root,
+            std::fs::Permissions::from_mode((mode & 0o7777) | 0o711),
+        )
+        .ctx_with(|| format!("make {} searchable", root.display()))?;
+    }
+    Ok(())
+}
+
 fn short(id: &str) -> &str {
     &id[..id.len().min(20)]
 }
@@ -112,6 +133,7 @@ impl Store {
             std::fs::create_dir_all(cfg.root.join(d))
                 .ctx_with(|| format!("create {}/{d}", cfg.root.display()))?;
         }
+        ensure_searchable(&cfg.root)?;
         let db = Connection::open(cfg.root.join("store.sqlite")).ctx("open store.sqlite")?;
         db.busy_timeout(std::time::Duration::from_secs(10))
             .ctx("busy_timeout")?;

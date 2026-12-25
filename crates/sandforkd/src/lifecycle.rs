@@ -262,11 +262,9 @@ pub async fn create_sandbox(d: &Arc<Daemon>, p: NewSbx) -> Result<Arc<Sandbox>> 
         purpose,
         root,
         snapshot,
-        base,
         shim: tokio::sync::Mutex::new(shim),
         pidfd: spawned.pidfd,
         cgroup,
-        limits,
         mem_est_mb,
         counted,
         created: Instant::now(),
@@ -628,7 +626,6 @@ pub struct GroupReq {
     pub priority: Priority,
     pub admission_deadline: Duration,
     pub lease: Duration,
-    pub labels: HashMap<String, String>,
 }
 
 pub fn now_ms() -> u64 {
@@ -719,13 +716,10 @@ pub async fn make_group(d: &Arc<Daemon>, req: GroupReq) -> Result<pb::Group> {
     let expires = now_ms() + req.lease.as_millis() as u64;
     let group = Arc::new(Group {
         id: group_id.clone(),
-        task_id: spec.task.id.clone(),
-        mode,
         sandboxes: Mutex::new(started.iter().map(|s| s.id.clone()).collect()),
         lease_expires_ms: AtomicU64::new(expires),
         token,
         verified: AtomicU32::new(0),
-        labels: req.labels,
     });
     lock(&d.groups).insert(group_id.clone(), group);
     let _ = d.store.touch_snapshot(&req.entry.snapshot.id);

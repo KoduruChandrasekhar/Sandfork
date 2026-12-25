@@ -274,7 +274,7 @@ pub async fn run_loop(d: Arc<Daemon>) {
 
         heartbeat(&d).await;
 
-        if tick % 5 == 0 {
+        if tick.is_multiple_of(5) {
             let d2 = d.clone();
             let orphans = tokio::task::spawn_blocking(move || {
                 restart_dead_spawners(&d2);
@@ -289,7 +289,7 @@ pub async fn run_loop(d: Arc<Daemon>) {
             }
             crate::zygote::reap_idle(&d).await;
         }
-        if tick % 60 == 0 {
+        if tick.is_multiple_of(60) {
             let d2 = d.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 let _ = d2.store.expire_checkpoints(24 * 3600);

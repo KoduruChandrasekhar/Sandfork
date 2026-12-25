@@ -310,3 +310,16 @@ fn gc_keeps_what_is_referenced() {
     assert_eq!(r.bytes_total, 0);
     assert_eq!(s.stats().unwrap().layers, 0);
 }
+
+#[test]
+fn the_store_root_is_searchable_by_sandbox_uids() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tmp("searchable");
+    let root = d.join("store");
+    std::fs::create_dir_all(&root).unwrap();
+    // What `mktemp -d` creates.
+    std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
+    drop(store(&d));
+    let mode = std::fs::metadata(&root).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o711, "searchable by others, not listable");
+}

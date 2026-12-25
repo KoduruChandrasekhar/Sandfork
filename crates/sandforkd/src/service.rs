@@ -274,7 +274,6 @@ impl Sandfork for Service {
                         priority: Priority::New,
                         admission_deadline: dur(req.admission_deadline, Duration::from_secs(60)),
                         lease: dur(req.lease, d.cfg.default_lease),
-                        labels: req.labels,
                     },
                 )
                 .await
@@ -599,7 +598,6 @@ impl Sandfork for Service {
                         priority: Priority::New,
                         admission_deadline: dur(req.admission_deadline, Duration::from_secs(60)),
                         lease: dur(req.lease, d.cfg.default_lease),
-                        labels: req.labels,
                     },
                 )
                 .await
@@ -708,7 +706,6 @@ impl Sandfork for Service {
                         priority: Priority::Restore,
                         admission_deadline: dur(req.admission_deadline, Duration::from_secs(60)),
                         lease: dur(req.lease, d.cfg.default_lease),
-                        labels: req.labels,
                     },
                 )
                 .await
@@ -908,7 +905,7 @@ impl Sandfork for Service {
                 execs: s.execs.load(Ordering::Relaxed),
             })
             .collect();
-        sandboxes.sort_by(|a, b| b.age_ms.cmp(&a.age_ms));
+        sandboxes.sort_by_key(|s| std::cmp::Reverse(s.age_ms));
         Ok(Response::new(pb::SandboxList { sandboxes }))
     }
 

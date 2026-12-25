@@ -53,6 +53,7 @@ pub struct AdmState {
 }
 
 impl AdmState {
+    #[cfg(test)]
     pub fn new(max_slots: u32, budget_mb: u64) -> Self {
         Self::with_reserve(max_slots, budget_mb, 0, 0)
     }
@@ -177,6 +178,7 @@ impl Drop for WaitGuard<'_> {
 }
 
 impl Admission {
+    #[cfg(test)]
     pub fn new(max_slots: u32, budget_mb: u64) -> Self {
         Self::with_reserve(max_slots, budget_mb, 0, 0)
     }
@@ -345,12 +347,9 @@ mod tests {
                             waiting.push((seq, n, mb));
                         }
                     }
-                    1 => {
-                        if !running.is_empty() {
-                            let (n, mb) =
-                                running.swap_remove(rng.below(running.len() as u64) as usize);
-                            s.release(n, mb);
-                        }
+                    1 if !running.is_empty() => {
+                        let (n, mb) = running.swap_remove(rng.below(running.len() as u64) as usize);
+                        s.release(n, mb);
                     }
                     _ => {}
                 }

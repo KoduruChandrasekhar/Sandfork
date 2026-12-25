@@ -27,7 +27,6 @@ protoc-bin-vendored = "3"
 hyper-util = { version = "0.1", features = ["tokio"] }
 tower = { version = "0.4", features = ["util"] }
 clap = { version = "4", features = ["derive", "env"] }
-hdrhistogram = "7"
 proptest = "1"
 
 sandfork-core = { path = "crates/sandfork-core" }

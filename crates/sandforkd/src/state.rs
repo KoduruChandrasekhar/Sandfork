@@ -21,7 +21,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 #[derive(Debug, Clone)]
 pub struct Config {
     pub state_dir: PathBuf,
-    pub socket: PathBuf,
     pub level: Level,
     pub wheels_dir: PathBuf,
     pub bin_dir: PathBuf,
@@ -30,7 +29,6 @@ pub struct Config {
     /// Memory set aside for sandboxes, in MB. Admission uses 85% of it.
     pub memory_budget_mb: u64,
     pub max_sandboxes: u32,
-    pub spawners: usize,
     pub default_lease: Duration,
     /// Squash a sandbox's checkpoint chain once it is longer than this.
     pub squash_k: usize,
@@ -156,11 +154,9 @@ pub struct Sandbox {
     pub purpose: Purpose,
     pub root: RootHandle,
     pub snapshot: Snapshot,
-    pub base: Arc<BaseSpec>,
     pub shim: tokio::sync::Mutex<ShimConn>,
     pub pidfd: OwnedFd,
     pub cgroup: Option<Cgroup>,
-    pub limits: Limits,
     /// What admission was charged for this sandbox.
     pub mem_est_mb: u64,
     pub counted: bool,
@@ -299,13 +295,10 @@ impl Sandbox {
 
 pub struct Group {
     pub id: String,
-    pub task_id: String,
-    pub mode: pb::ForkMode,
     pub sandboxes: Mutex<Vec<String>>,
     pub lease_expires_ms: AtomicU64,
     pub token: u64,
     pub verified: AtomicU32,
-    pub labels: HashMap<String, String>,
 }
 
 /// A task that has been prepared in this daemon run.
@@ -409,12 +402,6 @@ impl Daemon {
 
     pub fn namespaced(&self) -> bool {
         self.cfg.level != Level::L0
-    }
-
-    /// Daemon-side owner of the sandbox's root user, if ownership is tracked.
-    pub fn root_owner(&self) -> Option<(u32, u32)> {
-        self.namespaced()
-            .then(|| (self.plan.outer(0), self.plan.outer(0)))
     }
 
     pub fn agent_owner(&self) -> Option<(u32, u32)> {
