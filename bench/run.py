@@ -93,19 +93,9 @@ def pss_kb(pid: int) -> int:
     return 0
 
 
-def sandbox_pids(sandbox_id: str):
-    """Host PIDs of every process in a sandbox: the shim found by its
-    environment, then its descendants."""
-    needle = f"SANDFORK_ID={sandbox_id}".encode() + bytes(1)
-    roots = []
-    for n in os.listdir("/proc"):
-        if n.isdigit():
-            try:
-                if needle in open(f"/proc/{n}/environ", "rb").read():
-                    roots.append(int(n))
-            except OSError:
-                pass
-    out, stack = [], list(roots)
+def tree_pids(root: int):
+    """A process and all its descendants (``children`` is world-readable)."""
+    out, stack = [], [root] if root > 0 else []
     while stack:
         p = stack.pop()
         out.append(p)
@@ -117,20 +107,18 @@ def sandbox_pids(sandbox_id: str):
     return out
 
 
-def cgroup_of(pid: int) -> str:
-    try:
-        rel = open(f"/proc/{pid}/cgroup").read().strip().split("::", 1)[1]
-        return "/sys/fs/cgroup" + rel
-    except (OSError, IndexError):
-        return ""
+async def sandbox_pids(client, sandbox_ids) -> list:
+    """Host PIDs of every process in these sandboxes, from the PID 1 the
+    daemon reports. (A sandbox running as another host user is not
+    dumpable, so its /proc/<pid>/environ cannot be searched.)"""
+    pid1 = {s.id: s.pid for s in await client.list_sandboxes()}
+    return [p for sid in sandbox_ids for p in tree_pids(pid1.get(sid, 0))]
 
 
-def group_pss_kb(sandbox_ids, extra_pids=()) -> int:
+async def group_pss_kb(client, sandbox_ids, extra_pids=()) -> int:
     """Total PSS of every process in these sandboxes (plus ``extra_pids``).
     PSS divides each shared page among its mappers, so it adds up."""
-    pids = set(extra_pids)
-    for s in sandbox_ids:
-        pids.update(sandbox_pids(s))
+    pids = set(extra_pids) | set(await sandbox_pids(client, sandbox_ids))
     return sum(pss_kb(p) for p in pids)
 
 
@@ -192,12 +180,12 @@ async def e2(client, reps: int) -> dict:
                 if mode == "f3":
                     for s in await client.list_sandboxes():
                         if s.purpose == "zygote" and s.task_id == grp[0].task_id:
-                            zygote = sandbox_pids(s.id)
-                after_fork = group_pss_kb(ids, zygote)
+                            zygote = await sandbox_pids(client, [s.id])
+                after_fork = await group_pss_kb(client, ids, zygote)
                 await asyncio.gather(*(s.eval("r = df[df.region=='north'].revenue.sum()") for s in grp))
-                after_query = group_pss_kb(ids, zygote)
+                after_query = await group_pss_kb(client, ids, zygote)
                 await asyncio.gather(*(s.eval("df2 = df.copy(); df2['x'] = df2.units * 2") for s in grp))
-                after_write = group_pss_kb(ids, zygote)
+                after_write = await group_pss_kb(client, ids, zygote)
                 rows.append({"mode": mode, "g": g, "pss_mb_after_fork": after_fork / 1024, "pss_mb_after_query": after_query / 1024, "pss_mb_after_copy": after_write / 1024, "includes_zygote": bool(zygote)})
                 print(json.dumps(rows[-1]), file=sys.stderr)
     return {"rows": rows, "note": "PSS summed over every process of every sandbox; for F3 the zygote's own processes are included once."}

@@ -33,19 +33,16 @@ FIX = [
 GIVE_UP = [tools.format_call("bash", cmd="ls"), tools.format_call("submit")]
 
 
-def host_pid_of(sandbox_id: str) -> int:
-    """The host PID of a sandbox's PID 1 (its shim), found by environment."""
-    needle = f"SANDFORK_ID={sandbox_id}\0".encode()
-    for name in os.listdir("/proc"):
-        if not name.isdigit():
-            continue
-        try:
-            with open(f"/proc/{name}/environ", "rb") as f:
-                if needle in f.read():
-                    return int(name)
-        except OSError:
-            continue
-    raise LookupError(sandbox_id)
+async def host_pid_of(sbx) -> int:
+    """The host PID of a sandbox's PID 1, as the daemon reports it.
+
+    Not found through /proc/<pid>/environ: with a subordinate-ID mapping the
+    sandbox's processes run as another host user and are not dumpable, so
+    their environ is root-owned and unreadable."""
+    for s in await sbx._c.list_sandboxes():
+        if s.id == sbx.id and s.pid > 0:
+            return s.pid
+    raise LookupError(sbx.id)
 
 
 def kill_at(target_turn: int):
@@ -58,7 +55,7 @@ def kill_at(target_turn: int):
     async def fault(turn, sbx):
         if turn == target_turn and not fired:
             fired.append(sbx.id)
-            os.kill(host_pid_of(sbx.id), signal.SIGKILL)
+            os.kill(await host_pid_of(sbx), signal.SIGKILL)
             await asyncio.sleep(0.05)
 
     return fault

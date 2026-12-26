@@ -302,7 +302,16 @@ pub fn build_world(cfg: &SandboxCfg, t: &mut StepTimer) -> Result<()> {
         libc::MS_NOSUID | libc::MS_NODEV | libc::MS_NOEXEC,
         None,
     )?;
-    mask_proc(root)?;
+    // A zygote's /proc is left unmasked. Its forked children must mount a
+    // fresh procfs for their own PID namespace, and the kernel refuses that
+    // in a new user namespace when the procfs already mounted there has
+    // locked mounts covering parts of it (`mount_too_revealing`): exactly
+    // what masking creates once the mount namespace is copied. The zygote
+    // runs task-author code only, never agent code, and every child masks
+    // its own fresh /proc before anything else runs in it.
+    if cfg.flavor == Flavor::Normal {
+        mask_proc(root)?;
+    }
     t.mark("proc");
 
     mkdir_p(&format!("{root}/dev"), 0o755)?;

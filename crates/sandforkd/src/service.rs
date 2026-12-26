@@ -903,6 +903,7 @@ impl Sandfork for Service {
                     }),
                 purpose: s.purpose.as_str().to_string(),
                 execs: s.execs.load(Ordering::Relaxed),
+                pid: crate::zygote::pid_of(&s.pidfd).unwrap_or(0),
             })
             .collect();
         sandboxes.sort_by_key(|s| std::cmp::Reverse(s.age_ms));

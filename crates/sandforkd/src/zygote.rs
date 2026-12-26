@@ -258,7 +258,7 @@ pub async fn stop_all(d: &Arc<Daemon>) {
 }
 
 /// The PID a pidfd refers to, as seen from this process's PID namespace.
-fn pid_of(pidfd: &OwnedFd) -> Result<i32> {
+pub fn pid_of(pidfd: &OwnedFd) -> Result<i32> {
     let text = std::fs::read_to_string(format!("/proc/self/fdinfo/{}", pidfd.as_raw_fd()))
         .ctx("read pidfd fdinfo")?;
     text.lines()

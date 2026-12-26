@@ -502,7 +502,7 @@ class ListSandboxesRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class SandboxInfo(_message.Message):
-    __slots__ = ("id", "group_id", "task_id", "mode", "state", "age_ms", "memory_bytes", "purpose", "execs")
+    __slots__ = ("id", "group_id", "task_id", "mode", "state", "age_ms", "memory_bytes", "purpose", "execs", "pid")
     ID_FIELD_NUMBER: _ClassVar[int]
     GROUP_ID_FIELD_NUMBER: _ClassVar[int]
     TASK_ID_FIELD_NUMBER: _ClassVar[int]
@@ -512,6 +512,7 @@ class SandboxInfo(_message.Message):
     MEMORY_BYTES_FIELD_NUMBER: _ClassVar[int]
     PURPOSE_FIELD_NUMBER: _ClassVar[int]
     EXECS_FIELD_NUMBER: _ClassVar[int]
+    PID_FIELD_NUMBER: _ClassVar[int]
     id: str
     group_id: str
     task_id: str
@@ -521,7 +522,8 @@ class SandboxInfo(_message.Message):
     memory_bytes: int
     purpose: str
     execs: int
-    def __init__(self, id: _Optional[str] = ..., group_id: _Optional[str] = ..., task_id: _Optional[str] = ..., mode: _Optional[_Union[ForkMode, str]] = ..., state: _Optional[str] = ..., age_ms: _Optional[int] = ..., memory_bytes: _Optional[int] = ..., purpose: _Optional[str] = ..., execs: _Optional[int] = ...) -> None: ...
+    pid: int
+    def __init__(self, id: _Optional[str] = ..., group_id: _Optional[str] = ..., task_id: _Optional[str] = ..., mode: _Optional[_Union[ForkMode, str]] = ..., state: _Optional[str] = ..., age_ms: _Optional[int] = ..., memory_bytes: _Optional[int] = ..., purpose: _Optional[str] = ..., execs: _Optional[int] = ..., pid: _Optional[int] = ...) -> None: ...
 
 class SandboxList(_message.Message):
     __slots__ = ("sandboxes",)

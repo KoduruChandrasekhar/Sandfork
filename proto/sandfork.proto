@@ -341,6 +341,7 @@ message SandboxInfo {
   uint64 memory_bytes = 7;
   string purpose = 8;               // rollout, verify, prepare, zygote
   uint64 execs = 9;
+  int32 pid = 10;                   // the sandbox's PID 1 as the daemon sees it; 0 if gone
 }
 
 message SandboxList {
